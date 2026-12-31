@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis Finanzas</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
+<meta name="theme-color" content="#090c0a">
+<style>
+  :root { --verde:#3ddc84; --rojo:#ff6b6b; --panel:#141a17; --gris:#8fa398; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#090c0a; color:#eef5f0; font:16px system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1520px; margin:auto; padding:20px 16px; }
+  h1 { font-size:22px; margin:0 0 16px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  section { background:var(--panel); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .saldos { display:grid; grid-template-columns:repeat(4,1fr) 1.6fr; gap:14px; margin-bottom:14px; }
+  .saldos section { margin:0; }
+  .columnas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr)); gap:14px; align-items:start; }
+  @media (max-width:900px) {
+    .saldos { grid-template-columns:1fr 1fr; }
+    .saldos .libre { grid-column:1/-1; }
+  }
+  @media (min-width:1050px) {
+    #historial { max-height:max(240px, calc(100vh - 330px)); overflow-y:auto; padding-right:6px; }
+  }
+  .grande { font-size:30px; font-weight:700; }
+  small { color:var(--gris); }
+  form { display:flex; gap:8px; }
+  input { flex:1; min-width:0; padding:14px; border-radius:12px; border:1px solid #2b3a31; background:#090c0a; color:inherit; font:inherit; }
+  button { padding:12px 16px; border:0; border-radius:12px; background:var(--verde); color:#06210f; font:inherit; font-weight:700; cursor:pointer; }
+  button.suave { background:#223028; color:#eef5f0; font-weight:400; }
+  #mensaje { min-height:22px; margin:10px 0 0; }
+  .fila { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid #222c26; }
+  .fila span:last-child { white-space:nowrap; }
+  .mas { color:var(--verde); } .menos { color:var(--rojo); }
+  ul { list-style:none; margin:0; padding:0; }
+  #elegir { margin-top:12px; } #elegir button { margin:8px 8px 0 0; }
+  .libre { border:1px solid var(--verde); }
+  .fijo { padding:10px 0; border-bottom:1px solid #222c26; }
+  .fijo div { display:flex; gap:8px; align-items:center; margin-top:6px; }
+  .fijo input, #nuevoFijo input { padding:9px; }
+  .fijo input { flex:0 1 90px; }
+  .fijo button { padding:9px 10px; }
+  .pausado strong { color:var(--gris); text-decoration:line-through; }
+  #nuevoFijo { margin-top:12px; }
+  #nuevoFijo input[type=number] { flex:0 0 90px; }
+  .panel { display:grid; grid-template-columns:300px minmax(0,1fr); gap:14px; align-items:start; }
+  @media (max-width:1199px) { .panel { grid-template-columns:minmax(0,1fr); } #estadisticas { order:2; } }
+  #estadisticas svg { display:block; width:100%; height:auto; overflow:visible; }
+  #estadisticas svg text { fill:var(--gris); font-size:11px; }
+  #estadisticas svg text.cifra { fill:#eef5f0; font-size:26px; font-weight:700; }
+  .anillo { max-width:170px; margin:auto; }
+  .centro { text-align:center; margin:8px 0 0; }
+  .leyenda { display:flex; gap:14px; font-size:13px; margin-bottom:8px; }
+  .leyenda i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; }
+  #dato { min-height:20px; font-size:13px; margin:6px 0 0; }
+  .mesbarra { margin-top:10px; font-size:13px; }
+  .mesbarra .pista { position:relative; height:10px; margin-top:5px; background:#223028; border-radius:4px; }
+  .mesbarra .lleno { height:100%; background:#199e70; border-radius:0 4px 4px 0; }
+  .mesbarra .marca { position:absolute; top:-3px; width:2px; height:16px; background:#eef5f0; }
+  [hidden] { display:none !important; }
+  #nube { margin-top:14px; }
+  #entrar { flex-wrap:wrap; }
+  #entrar input { flex:1 1 200px; }
+  #conSesion input { font-size:13px; }
+  #porRevisar button { margin:4px 6px 0 0; padding:8px 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mis Finanzas</h1>
+  <div class="panel">
+  <aside id="estadisticas">
+    <section>
+      <h2>Meta de ahorro del mes</h2>
+      <div id="anillo" class="anillo"></div>
+      <p class="centro" id="textoMeta"></p>
+    </section>
+    <section>
+      <h2>Cómo va tu plata</h2>
+      <div class="leyenda"><span><i style="background:#199e70"></i>Ahorro</span><span><i style="background:#3987e5"></i>Disponible</span></div>
+      <div id="lineas"></div>
+      <p id="dato" aria-live="polite"></p>
+    </section>
+    <section>
+      <h2>Ahorro por mes</h2>
+      <small>La raya blanca es tu meta (50%)</small>
+      <div id="meses"></div>
+    </section>
+  </aside>
+  <div>
+  <div class="saldos">
+    <section><small>Disponible</small><div class="grande" id="disponible"></div><small id="detalleDisponible"></small></section>
+    <section><small>Ahorro</small><div class="grande" id="ahorro"></div></section>
+    <section><small>Me deben</small><div class="grande" id="meDeben"></div></section>
+    <section><small>Debo</small><div class="grande" id="debo"></div><small id="detalleDebo"></small></section>
+  <section class="libre">
+    <small>Libre para gastar (sin tocar tu ahorro, tus pagos ni lo que debes)</small>
+    <div class="grande" id="libre"></div>
+    <small id="detalleLibre"></small>
+  </section>
+  </div>
+  <div class="columnas">
+  <div>
+  <section>
+    <form id="formulario">
+      <input id="frase" autocomplete="off" placeholder="gasté 5 en una hamburguesa" aria-label="Qué pasó con tu dinero">
+      <button>Anotar</button>
+    </form>
+    <div id="elegir" hidden></div>
+    <p id="mensaje" role="status"><small>Prueba: gasté 5 · gasté 2 en efectivo · deposité 10 · en el banco tengo 48</small></p>
+  </section>
+  <section>
+    <h2 id="mes"></h2>
+    <div id="resumen"></div>
+  </section>
+  </div>
+  <div>
+  <section>
+    <h2>Movimientos</h2>
+    <ul id="historial"></ul>
+    <p><button class="suave" id="deshacer" type="button">Borrar el último</button></p>
+  </section>
+  </div>
+  <div>
+  <section>
+    <h2>Pagos fijos de este mes</h2>
+    <div id="fijos"></div>
+    <form id="nuevoFijo">
+      <input id="fijoNombre" placeholder="Nuevo pago" aria-label="Nombre del pago" required>
+      <input id="fijoValor" type="number" step="0.01" min="0.01" placeholder="Valor" aria-label="Valor" required>
+      <button>Agregar</button>
+    </form>
+  </section>
+  </div>
+  </div>
+  </div>
+  </div>
+  <section id="nube">
+    <h2>Sincronización</h2>
+    <p><small id="estadoNube"></small></p>
+    <form id="entrar">
+      <input id="correo" type="email" autocomplete="username" placeholder="Correo" aria-label="Correo" required>
+      <input id="contrasena" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña" required>
+      <button>Entrar</button>
+    </form>
+    <div id="conSesion" hidden>
+      <div id="porRevisar"></div>
+      <details>
+        <summary>Llave para Siri (no la compartas)</summary>
+        <p><input id="llaveVoz" readonly aria-label="Llave de voz"></p>
+        <button type="button" class="suave" id="copiarLlave">Copiar llave</button>
+      </details>
+      <p><button type="button" class="suave" id="salir">Cerrar sesión</button></p>
+    </div>
+  </section>
+</main>
+<script>
+// ---- Lógica (sin pantalla) ----
+const PALABRAS = {un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,
+  once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20,veinticinco:25,treinta:30,cuarenta:40,
+  cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100};
+
+function limpiar(texto) {
+  return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+
+function aCentavos(numero) {
+  // "1.000" o "1,000" son miles; "1,50" o "1.50" son decimales
+  const n = /^\d{1,3}([.,]\d{3})+$/.test(numero) ? numero.replace(/[.,]/g, "") : numero.replace(",", ".");
+  return Math.round(parseFloat(n) * 100);
+}
+
+function buscarValor(t) {
+  const num = "(\\d+(?:[.,]\\d+)*)";
+  let m = t.match(new RegExp(num + "\\s*dolar(?:es)?\\s+(?:con|y)\\s+(\\d{1,2})(?!\\d)"));
+  if (m) return aCentavos(m[1]) + Number(m[2]);
+  m = t.match(new RegExp("\\$\\s*" + num)) || t.match(new RegExp(num + "\\s*(?:\\$|dolar)"));
+  if (m) return aCentavos(m[1]);
+  m = t.match(new RegExp(num + "\\s*centavos?"));
+  if (m) return Number(m[1]);
+  m = t.match(new RegExp(num));
+  if (m) return aCentavos(m[1]);
+  const palabras = Object.keys(PALABRAS).join("|");
+  m = t.match(new RegExp("\\b(" + palabras + ")\\s+dolar")) ||
+      t.match(new RegExp("\\b(?:gaste|pague|recibi|gane|ahorre|preste|prestaron|debo|cobre|saque|agarre|tome|devolvi|repuse|devolvieron|deposite|retire|tengo)\\s+(" + palabras + ")\\b"));
+  return m ? PALABRAS[m[1]] * 100 : 0;
+}
+
+const FIJOS_INICIALES = [];
+
+// "pagué el internet" o "pagué 9 de megas" -> reconoce el pago fijo
+function buscarFijo(t, fijos) {
+  if (!/\b(pague|pago)\b/.test(t)) return null;
+  return fijos.find(f => !f.pausado && limpiar(f.nombre).split(/[^a-z0-9]+/)
+    .some(p => p.length >= 4 && new RegExp("\\b" + p + "\\b").test(t))) || null;
+}
+
+function interpretar(frase, fijos = []) {
+  const t = limpiar(frase);
+  if (/^(borra|borrar|elimina|eliminar|deshacer)\b.*(ultimo)?/.test(t)) return { tipo: "borrar" };
+  const efectivo = /\befectivo\b/.test(t);
+  const conValor = x => {
+    if (efectivo && x.tipo !== "deposito" && x.tipo !== "retiro") x = { ...x, efectivo };
+    const centavos = buscarValor(t);
+    return centavos ? { ...x, centavos } : { error: "Falta el valor. Por ejemplo: presté 10, debo 5." };
+  };
+  const delAhorro = /\bahorros?\b/.test(t), dePersona = /\bpersona\b/.test(t);
+  const quien = delAhorro ? "ahorro" : dePersona ? "persona" : null;
+
+  // Cuadre: "en el banco tengo 48", "tengo 5 en efectivo", "en mi ahorro tengo 50"
+  if (/\btengo\b/.test(t) && !/\btengo que\b/.test(t) && /\b(banco|cuenta|efectivo|ahorros?)\b/.test(t)) {
+    const cuenta = delAhorro ? "ahorro" : efectivo ? "efectivo" : "banco";
+    const centavos = buscarValor(t);
+    if (!centavos && !/\b(0|cero|nada)\b/.test(t)) return { error: "Falta el valor. Por ejemplo: en el banco tengo 48." };
+    return { tipo: "cuadre", cuenta, centavos };
+  }
+  // Mover entre efectivo y banco
+  if (/\bdeposite\b/.test(t)) return delAhorro ? conValor({ tipo: "ahorro" }) : conValor({ tipo: "deposito" });
+  if (/\bretire\b|\b(saque|retiro)\b.*\b(banco|cajero)\b/.test(t) && !delAhorro) return conValor({ tipo: "retiro" });
+  // Me devuelven lo que presté
+  if (/\b(cobre|me devolvieron|me devolvio)\b/.test(t) || /\bme (pagaron|pago)\b.*\b(debian?|preste)\b/.test(t))
+    return conValor({ tipo: "cobro" });
+  // Devuelvo lo que debo
+  if (/\b(devolvi|repuse|repongo)\b/.test(t) || /\b(pague|pago)\b.*\b(debia|debo|deuda)\b/.test(t))
+    return conValor({ tipo: "devuelvo", quien: /\b(repuse|repongo)\b/.test(t) && !dePersona ? "ahorro" : quien });
+  if (/\b(gaste|pague|compre)\b.*\b(de|del)\s+(mis?\s+)?ahorros?\b/.test(t))
+    return { error: "Anótalo en dos pasos: primero «saqué 5 del ahorro» y luego el gasto." };
+  // Pido prestado
+  if (delAhorro && /\b(saque|agarre|tome|cogi|debo|preste|prestado)\b/.test(t)) return conValor({ tipo: "debo", quien: "ahorro" });
+  if (/\b(me prestaron|me presto|me preste|pedi|prestado|prestados)\b/.test(t)) return conValor({ tipo: "debo", quien: "persona" });
+  if (/\bme debe[n]?\b/.test(t)) return { error: "Si le prestaste plata, escribe: presté 10." };
+  if (/\bdebo\b/.test(t)) return conValor({ tipo: "debo", quien });
+  if (/\b(preste|presto)\b/.test(t)) return conValor({ tipo: "presto" });
+
+  let tipo = null;
+  if (/\b(ahorre|ahorro|ahorrar|guarde)\b/.test(t)) tipo = "ahorro";
+  else if (/\b(gaste|pague|compre|gasto)\b/.test(t)) tipo = "gasto";
+  else if (/\b(recibi|gane|ingreso|me dieron|me pagaron|me regalaron|me depositaron)\b/.test(t)) tipo = "ingreso";
+  if (!tipo) return { error: "No te entendí. Empieza con gasté, recibí, ahorré, presté, debo, cobré o devolví." };
+  const fijo = tipo === "gasto" ? buscarFijo(t, fijos) : null;
+  const centavos = buscarValor(t) || (fijo ? fijo.centavos : 0);
+  if (!centavos) return { error: "Falta el valor. Por ejemplo: gasté 5 en comida." };
+  const x = fijo ? { tipo, centavos, fijo: fijo.id } : { tipo, centavos };
+  return efectivo ? { ...x, efectivo } : x;
+}
+
+function calcular(movimientos, ahora, fijos = []) {
+  const r = { disponible: 0, ahorro: 0, ingreso: 0, gasto: 0, ahorroMes: 0, fijoPagado: 0, pagados: {},
+    meDeben: 0, banco: 0, efectivo: 0, deuda: { persona: 0, ahorro: 0 } };
+  for (const m of movimientos) {
+    const c = m.centavos;
+    // cuánto entra (+) o sale (−) de Disponible y de Ahorro
+    const entra = ["ingreso", "cobro", "debo"].includes(m.tipo) ? c
+      : ["gasto", "ahorro", "presto", "devuelvo"].includes(m.tipo) ? -c : 0;
+    const alAhorro = m.tipo === "ahorro" || (m.tipo === "devuelvo" && m.quien === "ahorro") ? c
+      : m.tipo === "debo" && m.quien === "ahorro" ? -c : 0;
+    r[m.efectivo ? "efectivo" : "banco"] += entra;
+    if (m.tipo === "deposito") { r.efectivo -= c; r.banco += c; }
+    if (m.tipo === "retiro") { r.banco -= c; r.efectivo += c; }
+    if (m.tipo === "ajuste") r[m.cuenta] += c; // puede ser negativo
+    r.ahorro += alAhorro;
+    r.disponible = r.banco + r.efectivo;
+    if (m.tipo === "presto") r.meDeben += c;
+    if (m.tipo === "cobro") r.meDeben -= c;
+    if (m.tipo === "debo") r.deuda[m.quien] += c;
+    if (m.tipo === "devuelvo") r.deuda[m.quien] -= c;
+    const f = new Date(m.fecha);
+    if (f.getFullYear() === ahora.getFullYear() && f.getMonth() === ahora.getMonth()) {
+      r.ahorroMes += alAhorro;
+      if (m.tipo === "ingreso") r.ingreso += c;
+      else if (m.fijo) { r.fijoPagado += m.centavos; r.pagados[m.fijo] = true; }
+      else if (m.tipo === "gasto") r.gasto += c;
+    }
+  }
+  // Empieza a llevar sus pagos fijos en enero de 2027: los de antes ya están pagados
+  if (ahora < new Date(2027, 0, 1)) for (const f of fijos) r.pagados[f.id] = true;
+  r.meta = Math.round(r.ingreso / 2);
+  r.diferencia = r.ahorroMes - r.meta;
+  // sin nada anotado todavía no hay pagos pendientes: se cuentan desde tu primer movimiento real
+  r.pendiente = !movimientos.length ? 0 : fijos.filter(f => !f.pausado && !r.pagados[f.id]).reduce((a, f) => a + f.centavos, 0);
+  r.porAhorrar = Math.max(0, r.meta - r.ahorroMes);
+  // lo que falta ahorrar ya puede incluir lo que sacaste del ahorro: no se descuenta dos veces
+  r.libre = r.disponible - r.pendiente - r.deuda.persona - Math.max(r.porAhorrar, r.deuda.ahorro);
+  return r;
+}
+
+// Saldos al final de cada día y ahorro de cada mes, para los gráficos
+function estadisticas(movimientos) {
+  const orden = movimientos.slice().sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+  const dias = new Map(), meses = new Map();
+  orden.forEach((m, i) => {
+    const f = new Date(m.fecha);
+    dias.set(new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime(), i);
+    meses.set(f.getFullYear() * 12 + f.getMonth(), new Date(f.getFullYear(), f.getMonth(), 15));
+  });
+  return {
+    historia: [...dias].map(([dia, i]) => {
+      const r = calcular(orden.slice(0, i + 1), new Date(dia));
+      return { dia, ahorro: r.ahorro, disponible: r.disponible };
+    }),
+    meses: [...meses.values()].map(fecha => {
+      const r = calcular(orden, fecha);
+      return { fecha, ahorrado: r.ahorroMes, meta: r.meta };
+    }).slice(-6)
+  };
+}
+
+// ---- Pantalla ----
+if (typeof document !== "undefined") {
+  const CLAVE = "misfinanzas.v1";
+  const $ = id => document.getElementById(id);
+  let movimientos = [];
+  try { movimientos = JSON.parse(localStorage.getItem(CLAVE)) || []; } catch (e) {}
+
+  const CLAVE_FIJOS = "misfinanzas.fijos.v1";
+  let fijos = FIJOS_INICIALES.map(f => ({ ...f }));
+  try { fijos = JSON.parse(localStorage.getItem(CLAVE_FIJOS)) || fijos; } catch (e) {}
+
+  const dinero = c => (c < 0 ? "−$" : "$") + (Math.abs(c) / 100).toFixed(2).replace(".", ",");
+  const avisar = texto => { $("mensaje").textContent = texto; };
+
+  function guardar() {
+    try {
+      localStorage.setItem(CLAVE, JSON.stringify(movimientos));
+      localStorage.setItem(CLAVE_FIJOS, JSON.stringify(fijos));
+      programar();
+      return true;
+    }
+    catch (e) { avisar("Este navegador no dejó guardar. Al cerrar se perderá lo anotado."); return false; }
+  }
+
+  var reloj;
+  function programar() { clearTimeout(reloj); reloj = setTimeout(() => sincronizar(), 800); }
+
+  function fila(contenedor, izquierda, derecha, clase) {
+    const d = document.createElement(contenedor.tagName === "UL" ? "li" : "div");
+    d.className = "fila";
+    const a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = izquierda; b.textContent = derecha; b.className = clase || "";
+    d.append(a, b); contenedor.append(d);
+  }
+
+  const NOMBRES = { ingreso: "ingreso", gasto: "gasto", ahorro: "ahorro", presto: "préstamo que diste",
+    cobro: "cobro", debo: "deuda", devuelvo: "devolución", deposito: "depósito", retiro: "retiro", ajuste: "ajuste" };
+  const DONDE = { banco: "el banco", efectivo: "efectivo", ahorro: "tu ahorro" };
+
+  // compara lo anotado con lo que de verdad hay
+  function cuadrar(x, frase) {
+    const hay = calcular(movimientos, new Date(), fijos)[x.cuenta], dif = x.centavos - hay;
+    const caja = $("elegir");
+    if (!dif) { caja.hidden = true; return avisar("Cuadra ✓ En " + DONDE[x.cuenta] + " tienes " + dinero(hay) + "."); }
+    caja.replaceChildren("Según lo anotado, en " + DONDE[x.cuenta] + " habría " + dinero(hay) + " y me dices " + dinero(x.centavos) +
+      " (" + (dif > 0 ? "sobran " : "faltan ") + dinero(Math.abs(dif)) + "). Si olvidaste anotar algo, cancela y anótalo. ",
+      boton("Ajustar a " + dinero(x.centavos), () => { caja.hidden = true; anotar({ tipo: "ajuste", cuenta: x.cuenta, centavos: dif }, frase); }),
+      boton("Cancelar", () => { caja.hidden = true; }, "suave"));
+    caja.hidden = false;
+    avisar("");
+  }
+
+  function preguntar(x, frase) {
+    const caja = $("elegir");
+    caja.replaceChildren((x.tipo === "debo" ? "¿De dónde sale esta plata? " : "¿A quién le devuelves? "));
+    const elegirQuien = quien => () => { caja.hidden = true; registrar({ ...x, quien }, frase); };
+    caja.append(boton("Persona", elegirQuien("persona")), boton("Ahorro", elegirQuien("ahorro")),
+      boton("Cancelar", () => { caja.hidden = true; }, "suave"));
+    caja.hidden = false;
+    avisar("");
+  }
+
+  // revisa que la operación tenga sentido antes de anotarla
+  function registrar(x, frase) {
+    if (x.tipo === "cuadre") return cuadrar(x, frase);
+    const r = calcular(movimientos, new Date(), fijos);
+    if (x.tipo === "deposito" && x.centavos > r.efectivo)
+      return avisar("En efectivo solo hay " + dinero(r.efectivo) + ". Si tienes más, escribe: tengo 20 en efectivo.");
+    if (x.tipo === "devuelvo" && !x.quien && !(r.deuda.persona && r.deuda.ahorro))
+      x = { ...x, quien: r.deuda.ahorro ? "ahorro" : "persona" };
+    if ((x.tipo === "debo" || x.tipo === "devuelvo") && !x.quien) return preguntar(x, frase);
+    if (x.tipo === "cobro" && x.centavos > r.meDeben) return avisar("Solo te deben " + dinero(r.meDeben) + ".");
+    if (x.tipo === "devuelvo" && x.centavos > r.deuda[x.quien])
+      return avisar((x.quien === "ahorro" ? "A tu ahorro" : "A personas") + " solo le debes " + dinero(r.deuda[x.quien]) + ".");
+    if (x.tipo === "debo" && x.quien === "ahorro" && x.centavos > r.ahorro)
+      return avisar("En tu ahorro solo hay " + dinero(r.ahorro) + ".");
+    anotar(x, frase);
+  }
+
+  function anotar(x, frase) {
+    movimientos.push({ tipo: x.tipo, centavos: x.centavos, fijo: x.fijo, quien: x.quien, efectivo: x.efectivo, cuenta: x.cuenta, frase, fecha: new Date().toISOString() });
+    if (guardar()) avisar("Anotado " + NOMBRES[x.tipo] + " de " + dinero(x.centavos) + (x.efectivo ? " en efectivo" : "") + ". Libre para gastar: " +
+      dinero(Math.max(0, calcular(movimientos, new Date(), fijos).libre)) + ".");
+    dibujar();
+  }
+
+  function boton(texto, accion, clase) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = texto; b.className = clase || ""; b.onclick = accion;
+    return b;
+  }
+
+  function dibujarFijos(r) {
+    $("fijos").replaceChildren();
+    for (const f of fijos) {
+      const caja = document.createElement("div"); caja.className = "fijo" + (f.pausado ? " pausado" : "");
+      const nombre = document.createElement("strong"); nombre.textContent = f.nombre;
+      const linea = document.createElement("div");
+      const valor = document.createElement("input");
+      valor.type = "number"; valor.step = "0.01"; valor.min = "0.01";
+      valor.value = (f.centavos / 100).toFixed(2); valor.setAttribute("aria-label", "Valor de " + f.nombre);
+      valor.onchange = () => {
+        const c = Math.round(Number(valor.value) * 100);
+        if (c > 0) { f.centavos = c; guardar(); }
+        dibujar();
+      };
+      const pagar = boton(r.pagados[f.id] ? "Pagado ✓" : "Pagar",
+        () => anotar({ tipo: "gasto", centavos: f.centavos, fijo: f.id }, "pagué " + f.nombre));
+      pagar.disabled = Boolean(r.pagados[f.id] || f.pausado);
+      if (pagar.disabled) pagar.className = "suave";
+      linea.append(valor, pagar,
+        boton(f.pausado ? "Activar" : "Pausar", () => { f.pausado = !f.pausado; guardar(); dibujar(); }, "suave"),
+        boton("Quitar", () => {
+          if (!confirm("¿Quitar " + f.nombre + " de tus pagos fijos?")) return;
+          fijos = fijos.filter(x => x !== f); guardar(); dibujar();
+        }, "suave"));
+      caja.append(nombre, linea); $("fijos").append(caja);
+    }
+  }
+
+  function svg(nombre, atributos, padre) {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", nombre);
+    for (const k in atributos) e.setAttribute(k, atributos[k]);
+    if (padre) padre.append(e);
+    return e;
+  }
+
+  function dibujarAnillo(r) {
+    const s = svg("svg", { viewBox: "0 0 120 120", role: "img", "aria-label": "Avance de tu meta de ahorro" });
+    const parte = r.meta ? Math.max(0, Math.min(1, r.ahorroMes / r.meta)) : 0, vuelta = 2 * Math.PI * 50;
+    const comun = { cx: 60, cy: 60, r: 50, fill: "none", "stroke-width": 11 };
+    svg("circle", { ...comun, stroke: "#223028" }, s);
+    if (parte) svg("circle", { ...comun, stroke: "#199e70", "stroke-linecap": parte < 1 ? "round" : "butt",
+      "stroke-dasharray": parte * vuelta + " " + vuelta, transform: "rotate(-90 60 60)" }, s);
+    svg("text", { x: 60, y: 69, "text-anchor": "middle", class: "cifra" }, s).textContent =
+      r.meta ? Math.round(Math.max(0, r.ahorroMes) / r.meta * 100) + "%" : "—";
+    $("anillo").replaceChildren(s);
+    $("textoMeta").textContent = !r.meta ? "Aún no hay ingresos este mes."
+      : r.porAhorrar ? "Llevas " + dinero(r.ahorroMes) + " de " + dinero(r.meta) + ". Faltan " + dinero(r.porAhorrar) + "."
+      : "Meta cumplida: " + dinero(r.ahorroMes) + " de " + dinero(r.meta) + " ✓";
+  }
+
+  const corta = t => new Date(t).toLocaleDateString("es-EC", { day: "numeric", month: "short" });
+
+  function dibujarLineas(h) {
+    $("dato").textContent = "";
+    if (!h.length) { $("lineas").textContent = "Aparecerá cuando anotes algo."; return; }
+    const W = 270, H = 150, izq = 40, abajo = 130, arriba = 8;
+    const valores = h.flatMap(d => [d.ahorro, d.disponible]);
+    const max = Math.max(100, ...valores), min = Math.min(0, ...valores);
+    const t0 = h[0].dia, t1 = h[h.length - 1].dia;
+    const x = t => t1 === t0 ? (izq + W) / 2 : izq + (t - t0) / (t1 - t0) * (W - izq - 5);
+    const y = v => abajo - (v - min) / (max - min) * (abajo - arriba);
+    const s = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Ahorro y disponible en el tiempo" });
+    for (const v of [min, (min + max) / 2, max]) {
+      svg("line", { x1: izq, x2: W, y1: y(v), y2: y(v), stroke: "#26312b" }, s);
+      svg("text", { x: izq - 5, y: y(v) + 4, "text-anchor": "end" }, s).textContent = "$" + Math.round(v / 100);
+    }
+    svg("text", { x: x(t0), y: H - 4, "text-anchor": t1 === t0 ? "middle" : "start" }, s).textContent = corta(t0);
+    if (t1 !== t0) svg("text", { x: W, y: H - 4, "text-anchor": "end" }, s).textContent = corta(t1);
+    const guia = svg("line", { y1: arriba, y2: abajo, stroke: "#8fa398", visibility: "hidden" }, s);
+    for (const [campo, color] of [["ahorro", "#199e70"], ["disponible", "#3987e5"]]) {
+      svg("polyline", { points: h.map(d => x(d.dia) + "," + y(d[campo])).join(" "), fill: "none", stroke: color,
+        "stroke-width": 2, "stroke-linejoin": "round" }, s);
+      const u = h[h.length - 1];
+      svg("circle", { cx: x(u.dia), cy: y(u[campo]), r: 4, fill: color, stroke: "#141a17", "stroke-width": 2 }, s);
+    }
+    const mostrar = d => { $("dato").textContent = corta(d.dia) + ": ahorro " + dinero(d.ahorro) + " · disponible " + dinero(d.disponible); };
+    s.onpointermove = s.onpointerdown = e => {
+      const caja = s.getBoundingClientRect(), px = (e.clientX - caja.left) / caja.width * W;
+      const d = h.reduce((a, b) => Math.abs(x(b.dia) - px) < Math.abs(x(a.dia) - px) ? b : a);
+      guia.setAttribute("x1", x(d.dia)); guia.setAttribute("x2", x(d.dia)); guia.setAttribute("visibility", "visible");
+      mostrar(d);
+    };
+    $("lineas").replaceChildren(s);
+    mostrar(h[h.length - 1]);
+  }
+
+  function dibujarMeses(meses) {
+    $("meses").replaceChildren();
+    if (!meses.length) { $("meses").textContent = "Todavía no hay meses con datos."; return; }
+    const tope = Math.max(1, ...meses.flatMap(m => [m.ahorrado, m.meta]));
+    for (const m of meses) {
+      const caja = document.createElement("div"); caja.className = "mesbarra";
+      fila(caja, m.fecha.toLocaleDateString("es-EC", { month: "short", year: "2-digit" }),
+        dinero(m.ahorrado) + " de " + dinero(m.meta), m.ahorrado < m.meta ? "menos" : "");
+      caja.firstChild.style.cssText = "border:0;padding:0";
+      const pista = document.createElement("div"), lleno = document.createElement("div"), marca = document.createElement("div");
+      pista.className = "pista"; lleno.className = "lleno"; marca.className = "marca";
+      lleno.style.width = Math.max(0, m.ahorrado) / tope * 100 + "%";
+      marca.style.left = "calc(" + Math.max(0, m.meta) / tope * 100 + "% - 1px)";
+      pista.append(lleno, marca); caja.append(pista); $("meses").append(caja);
+    }
+  }
+
+  function dibujar() {
+    const ahora = new Date(), r = calcular(movimientos, ahora, fijos);
+    $("libre").textContent = dinero(Math.max(0, r.libre));
+    $("detalleLibre").textContent = "Pagos por hacer: " + dinero(r.pendiente) + " · Falta ahorrar: " + dinero(r.porAhorrar) +
+      (r.libre < 0 ? " · Te faltan " + dinero(-r.libre) + " para cubrir todo" : "");
+    dibujarFijos(r);
+    const e = estadisticas(movimientos);
+    dibujarAnillo(r); dibujarLineas(e.historia); dibujarMeses(e.meses);
+    $("disponible").textContent = dinero(r.disponible);
+    $("disponible").className = "grande" + (r.disponible < 0 ? " menos" : "");
+    $("ahorro").textContent = dinero(r.ahorro);
+    $("detalleDisponible").textContent = "Banco " + dinero(r.banco) + " · Efectivo " + dinero(r.efectivo);
+    $("meDeben").textContent = dinero(r.meDeben);
+    $("debo").textContent = dinero(r.deuda.persona + r.deuda.ahorro);
+    $("detalleDebo").textContent = "Persona " + dinero(r.deuda.persona) + " · Ahorro " + dinero(r.deuda.ahorro);
+    $("mes").textContent = "Resumen de " + ahora.toLocaleDateString("es-EC", { month: "long", year: "numeric" });
+    $("resumen").replaceChildren();
+    fila($("resumen"), "Recibido", dinero(r.ingreso));
+    fila($("resumen"), "Pagos fijos pagados", dinero(r.fijoPagado));
+    fila($("resumen"), "Otros gastos", dinero(r.gasto));
+    fila($("resumen"), "Ahorrado", dinero(r.ahorroMes));
+    fila($("resumen"), "Meta (50%)", dinero(r.meta));
+    fila($("resumen"), "Diferencia", dinero(r.diferencia), r.diferencia < 0 ? "menos" : "mas");
+    $("historial").replaceChildren();
+    for (const m of movimientos.slice().reverse().slice(0, 30)) {
+      const sale = ["gasto", "presto", "devuelvo"].includes(m.tipo);
+      const signo = ["ahorro", "deposito", "retiro"].includes(m.tipo) ? "→ " : sale ? "−" : m.centavos < 0 ? "" : "+";
+      fila($("historial"), new Date(m.fecha).toLocaleDateString("es-EC", { day: "numeric", month: "short" }) + " · " + m.frase +
+        (m.quien ? " (" + m.quien + ")" : "") +
+        (m.tipo === "ajuste" ? " (ajuste)" : ""), signo + dinero(m.centavos), sale ? "menos" : "mas");
+    }
+    if (!movimientos.length) $("historial").textContent = "Todavía no hay movimientos.";
+    $("deshacer").hidden = !movimientos.length;
+  }
+
+  function borrarUltimo() {
+    $("elegir").hidden = true;
+    const m = movimientos.pop();
+    if (guardar()) avisar(m ? "Borrado: " + m.frase : "No hay nada que borrar.");
+    dibujar();
+  }
+
+  $("formulario").onsubmit = e => {
+    e.preventDefault();
+    const frase = $("frase").value.trim();
+    if (!frase) return;
+    $("elegir").hidden = true;
+    const x = interpretar(frase, fijos);
+    if (x.error) return avisar(x.error);
+    $("frase").value = "";
+    if (x.tipo === "borrar") return borrarUltimo();
+    if (x.fijo && calcular(movimientos, new Date(), fijos).pagados[x.fijo]) return avisar("Ese pago ya está marcado este mes.");
+    registrar(x, frase);
+  };
+  $("nuevoFijo").onsubmit = e => {
+    e.preventDefault();
+    const nombre = $("fijoNombre").value.trim(), c = Math.round(Number($("fijoValor").value) * 100);
+    if (!nombre || !(c > 0)) return;
+    fijos.push({ id: "f" + Date.now(), nombre, centavos: c });
+    guardar(); e.target.reset(); dibujar();
+  };
+  $("deshacer").onclick = borrarUltimo;
+  dibujar();
+
+  // ---- Sincronización con la nube ----
+  const NUBE = "https://xqkqvqhhkfdidilvstwj.supabase.co";
+  const CLAVE_PUBLICA = "sb_publishable_FGIN6KIR6Ft12UkZ1GrZew_7mrUKqgS"; // pública: los datos los protege la sesión
+  const CLAVE_SESION = "misfinanzas.sesion", CLAVE_BASE = "misfinanzas.base", CLAVE_REVISAR = "misfinanzas.revisar";
+  const leer = (k, si) => { try { return JSON.parse(localStorage.getItem(k)) || si; } catch (e) { return si; } };
+  const escribir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  let sesion = leer(CLAVE_SESION, null), revisar = leer(CLAVE_REVISAR, []), llave = "", ocupado = false, repetir = false;
+
+  async function pedir(ruta, opciones = {}) {
+    const cabeceras = { apikey: CLAVE_PUBLICA, "Content-Type": "application/json", ...opciones.headers };
+    if (sesion && !ruta.startsWith("/auth/")) cabeceras.Authorization = "Bearer " + sesion.access_token;
+    const r = await fetch(NUBE + ruta, { ...opciones, headers: cabeceras });
+    const texto = await r.text();
+    if (!r.ok) { const e = new Error(texto); e.estado = r.status; throw e; }
+    return texto ? JSON.parse(texto) : null;
+  }
+
+  async function iniciar(tipo, cuerpo) {
+    const d = await pedir("/auth/v1/token?grant_type=" + tipo, { method: "POST", body: JSON.stringify(cuerpo) });
+    sesion = { access_token: d.access_token, refresh_token: d.refresh_token, uid: d.user.id, vence: Date.now() + d.expires_in * 1000 };
+    escribir(CLAVE_SESION, sesion);
+  }
+
+  async function traerTodo(ruta) {
+    const todo = [];
+    for (let desde = 0; ; desde += 1000) {
+      const lote = await pedir(ruta + "&limit=1000&offset=" + desde);
+      todo.push(...lote);
+      if (lote.length < 1000) return todo;
+    }
+  }
+
+  // Decide si una frase dictada a Siri se puede anotar sola
+  function puedeSola(x, lista) {
+    if (x.error || x.tipo === "cuadre" || x.tipo === "borrar") return null;
+    const r = calcular(lista, new Date(), fijos);
+    if (x.tipo === "devuelvo" && !x.quien && !(r.deuda.persona && r.deuda.ahorro))
+      x = { ...x, quien: r.deuda.ahorro ? "ahorro" : "persona" };
+    if ((x.tipo === "debo" || x.tipo === "devuelvo") && !x.quien) return null;
+    if (x.tipo === "cobro" && x.centavos > r.meDeben) return null;
+    if (x.tipo === "devuelvo" && x.centavos > r.deuda[x.quien]) return null;
+    if (x.tipo === "debo" && x.quien === "ahorro" && x.centavos > r.ahorro) return null;
+    if (x.tipo === "deposito" && x.centavos > r.efectivo) return null;
+    if (x.fijo && r.pagados[x.fijo]) return null;
+    return x;
+  }
+
+  async function sincronizar() {
+    if (!sesion) return pintarNube("Sin sesión: los datos se quedan solo en este equipo.");
+    if (ocupado) { repetir = true; return; }
+    ocupado = true;
+    try {
+      if (Date.now() > sesion.vence - 60000) await iniciar("refresh_token", { refresh_token: sesion.refresh_token });
+      const base = leer(CLAVE_BASE, { ids: [], fijos: null });
+      for (const m of movimientos) if (!m.id) m.id = crypto.randomUUID();
+
+      const filas = await traerTodo("/rest/v1/movimientos?select=id,dato&order=creado.asc,id.asc");
+      const ajuste = (await pedir("/rest/v1/ajustes?select=fijos"))[0];
+      const frases = await pedir("/rest/v1/frases?select=id,frase,creado&order=creado.asc");
+
+      // fijos: gana este equipo solo si aquí se cambiaron desde la última vez
+      const cambieFijos = base.fijos && JSON.stringify(fijos) !== base.fijos;
+      if (ajuste && !cambieFijos) fijos = ajuste.fijos;
+      if (!ajuste || cambieFijos) await pedir("/rest/v1/ajustes", { method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ user_id: sesion.uid, fijos }) });
+
+      const conocidos = new Set(base.ids), enNube = new Set(filas.map(f => f.id));
+      const antes = movimientos.slice(), aqui = new Set(antes.map(m => m.id));
+      const borrados = base.ids.filter(id => !aqui.has(id));
+      const nuevos = antes.filter(m => !conocidos.has(m.id) && !enNube.has(m.id));
+      let lista = filas.filter(f => !borrados.includes(f.id)).map(f => ({ ...f.dato, id: f.id })).concat(nuevos);
+      const orden = (a, b) => new Date(a.fecha) - new Date(b.fecha);
+      lista.sort(orden);
+
+      const usadas = [];
+      for (const f of frases) {
+        if (conocidos.has(f.id) || enNube.has(f.id)) { usadas.push(f.id); continue; }
+        const x = interpretar(f.frase, fijos);
+        if (x.tipo === "borrar") { const u = lista.pop(); if (u && enNube.has(u.id)) borrados.push(u.id);
+          if (u) nuevos.splice(0, nuevos.length, ...nuevos.filter(m => m.id !== u.id)); usadas.push(f.id); continue; }
+        const y = puedeSola(x, lista);
+        if (y) {
+          const m = { id: f.id, tipo: y.tipo, centavos: y.centavos, fijo: y.fijo, quien: y.quien, efectivo: y.efectivo,
+            frase: f.frase, fecha: f.creado };
+          lista.push(m); nuevos.push(m);
+        } else if (!revisar.some(p => p.id === f.id)) revisar.push({ id: f.id, frase: f.frase });
+        usadas.push(f.id);
+      }
+
+      if (nuevos.length) await pedir("/rest/v1/movimientos", { method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: JSON.stringify(nuevos.map(({ id, ...dato }) => ({ id, dato }))) });
+      for (let i = 0; i < borrados.length; i += 100)
+        await pedir("/rest/v1/movimientos?id=in.(" + borrados.slice(i, i + 100).join(",") + ")", { method: "DELETE" });
+      escribir(CLAVE_REVISAR, revisar);
+      if (usadas.length) await pedir("/rest/v1/frases?id=in.(" + usadas.join(",") + ")", { method: "DELETE" });
+
+      // lo que se anotó o borró mientras se sincronizaba no se pierde
+      const ahora = new Set(movimientos.map(m => m.id));
+      const durante = movimientos.filter(m => !aqui.has(m.id));
+      const quitados = new Set(antes.filter(m => !ahora.has(m.id)).map(m => m.id));
+      escribir(CLAVE_BASE, { ids: lista.map(m => m.id), fijos: JSON.stringify(fijos) });
+      movimientos = lista.filter(m => !quitados.has(m.id)).concat(durante);
+      if (durante.length || quitados.size) repetir = true;
+      escribir(CLAVE, movimientos); escribir(CLAVE_FIJOS, fijos);
+
+      if (!llave) {
+        await pedir("/rest/v1/llaves_voz", { method: "POST",
+          headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ user_id: sesion.uid }) });
+        llave = (await pedir("/rest/v1/llaves_voz?select=llave"))[0].llave;
+      }
+      if (!$("fijos").contains(document.activeElement)) dibujar();
+      pintarNube("Sincronizado " + new Date().toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" }));
+      return true;
+    } catch (e) {
+      if (e.estado === 400 && /refresh/i.test(e.message)) { sesion = null; escribir(CLAVE_SESION, null); pintarNube("La sesión venció. Entra de nuevo."); }
+      else pintarNube("No pude sincronizar. Lo anotado está guardado aquí y se subirá después.");
+    } finally {
+      ocupado = false;
+      if (repetir) { repetir = false; programar(); }
+    }
+  }
+
+  function pintarNube(estado) {
+    $("estadoNube").textContent = estado;
+    $("entrar").hidden = !!sesion;
+    $("conSesion").hidden = !sesion;
+    $("llaveVoz").value = llave;
+    $("porRevisar").replaceChildren();
+    for (const p of revisar) {
+      const caja = document.createElement("p");
+      const quitar = () => { revisar = revisar.filter(q => q !== p); escribir(CLAVE_REVISAR, revisar); pintarNube($("estadoNube").textContent); };
+      caja.append("Por revisar: «" + p.frase + "» ",
+        boton("Usar", () => { $("frase").value = p.frase; quitar(); $("formulario").requestSubmit(); }),
+        boton("Descartar", quitar, "suave"));
+      $("porRevisar").append(caja);
+    }
+  }
+
+  $("entrar").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await iniciar("password", { email: $("correo").value.trim(), password: $("contrasena").value });
+      $("contrasena").value = "";
+      sincronizar();
+    } catch (err) { pintarNube(err.estado === 400 ? "Correo o contraseña incorrectos." : "No hay conexión con la nube."); }
+  };
+  $("salir").onclick = async () => {
+    if (ocupado || !(await sincronizar())) return pintarNube("No cierro la sesión todavía: falta sincronizar y podrías perder datos. Inténtalo en un momento.");
+    if (!confirm("Se cerrará la sesión y se borrará la copia de este equipo. Tus datos siguen en la nube. ¿Continuar?")) return;
+    for (const k of [CLAVE, CLAVE_FIJOS, CLAVE_SESION, CLAVE_BASE, CLAVE_REVISAR]) localStorage.removeItem(k);
+    location.reload();
+  };
+  $("copiarLlave").onclick = () => navigator.clipboard.writeText(llave);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
+  window.addEventListener("online", sincronizar);
+  setInterval(() => { if (!document.hidden) sincronizar(); }, 30000);
+  sincronizar();
+}
+</script>
+</body>
+</html>
